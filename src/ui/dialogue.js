@@ -13,8 +13,8 @@ export function mountDialogue(parent, actions) {
   parent.append(panel);
   return {
     update(run) {
-      message.textContent = run.message;
-      controls.hidden = run.phase === 'playing';
+      message.textContent = `${run.message}${run.phase === 'terminated' ? ` ${run.restartCommand || ''}` : ''}`;
+      controls.hidden = ['playing', 'terminated'].includes(run.phase);
       skip.hidden = run.phase !== 'intro';
       next.textContent =
         run.phase === 'outro'

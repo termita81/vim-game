@@ -5,7 +5,7 @@ export function renderResult(parent, result, actions) {
   const section = cloneTemplate('result-template');
   const values = {
     mission: `EXTRACTION CONFIRMED / MISSION ${result.levelId}`,
-    summary: `${result.title} · Reception access confirmed.`,
+    summary: `${result.title} · Assignment complete.`,
     cost: result.cost,
     par: result.par,
     rank: result.rank,
@@ -14,6 +14,11 @@ export function renderResult(parent, result, actions) {
   for (const [field, value] of Object.entries(values)) {
     section.querySelector(`[data-field="${field}"]`).textContent = String(value);
   }
+  section.querySelector('.result-note').textContent = result.unscored
+    ? 'This was an unscored briefing. Practice as often as you like.'
+    : 'Your best scored run contributes to your career rank.';
+  section.querySelector('.solution .muted').textContent =
+    'Reference uses Vim key notation: <Esc> returns to normal mode; <CR> is Enter.';
   const hub = section.querySelector('[data-action="hub"]');
   hub.addEventListener('click', actions.hub);
   section.querySelector('[data-action="replay"]').addEventListener('click', actions.replay);

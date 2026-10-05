@@ -1,13 +1,22 @@
 import { evaluateObjectives, objectivesMet } from './objectives.js';
+import { composeInsult } from './insults.js';
+import { careerRank, motionPenalty } from './scoring.js';
 import { runRank, RANKS } from './scoring.js';
 
 /** Run one mission, publishing all flow, progress, and cost changes through the store. */
-export function createLevelRunner(store, { schedule = setTimeout, cancel = clearTimeout } = {}) {
+export function createLevelRunner(
+  store,
+  { schedule = setTimeout, cancel = clearTimeout, now = Date.now, levels = [] } = {},
+) {
   let session = 0;
   let autoTimer = null;
+  let restartTimer = null;
+  const failures = new Map();
   function cancelAuto() {
     if (autoTimer !== null) cancel(autoTimer);
     autoTimer = null;
+    if (restartTimer !== null) cancel(restartTimer);
+    restartTimer = null;
   }
   function checkAuto() {
     const { run } = store.getState();
@@ -41,6 +50,7 @@ export function createLevelRunner(store, { schedule = setTimeout, cancel = clear
       cost: run.cost,
       keys: run.keys,
       seconds: 0,
+      writes: run.writes,
     };
   }
   function evaluate(run) {
@@ -52,7 +62,7 @@ export function createLevelRunner(store, { schedule = setTimeout, cancel = clear
           ? 'Extraction ready. Hold position.'
           : 'Extraction ready. Type :wq and press Enter; try to keep the paperwork brief.'
         : !ready && run.ready
-          ? 'You’ve moved off the terminal. Put the cursor back on ◆ before extracting.'
+          ? 'Objectives need another pass. Check the mission objectives before extracting.'
           : run.message;
     return { ...run, objectives, ready, message };
   }
@@ -85,6 +95,11 @@ export function createLevelRunner(store, { schedule = setTimeout, cancel = clear
       cursor: { line, column, offset },
       mode: 'normal',
       keys: 0,
+      failureCount: 0,
+      lastFailure: -Infinity,
+      streak: null,
+      writes: 0,
+      consecutiveFailures: failures.get(level.id) || 0,
       cost: 0,
       objectives: {},
       ready: false,
@@ -95,8 +110,12 @@ export function createLevelRunner(store, { schedule = setTimeout, cancel = clear
         ? 'Fresh start. The paperwork has been discreetly replaced.'
         : level.dialogue.intro[0],
     });
-    if (skip && !restart)
-      run.message = 'Back at reception. Reach the ◆, then :wq and Enter to extract.';
+    if (restart && run.consecutiveFailures >= 3)
+      run.message +=
+        run.consecutiveFailures >= 5
+          ? ' :hint is available; :skip lets you return later.'
+          : ' :hint is available for a shorter route.';
+    if (skip && !restart) run.message = 'Complete the objectives, then :wq and Enter to extract.';
     store.update((current) => ({
       ...current,
       screen: 'mission',
@@ -128,7 +147,7 @@ export function createLevelRunner(store, { schedule = setTimeout, cancel = clear
       run: {
         ...state.run,
         phase: 'playing',
-        message: 'Reach the ◆ using hjkl. :wq and Enter extracts; :q! and Enter aborts.',
+        message: 'Complete the objectives. :wq and Enter extracts; :q! and Enter aborts.',
       },
       save: { ...state.save, seen: { ...state.save.seen, [`${run.level.id}.intro`]: true } },
     }));
@@ -149,14 +168,104 @@ export function createLevelRunner(store, { schedule = setTimeout, cancel = clear
     );
     checkAuto();
   }
-  function input(cost, mode) {
-    if (store.getState().run?.phase !== 'playing') return;
-    updateRun((run) => ({
-      ...run,
-      mode: mode || run.mode,
-      cost: run.cost + cost,
-      keys: run.keys + (cost > 0 ? 1 : 0),
+  function checkTermination() {
+    const { run } = store.getState();
+    if (
+      !run ||
+      run.phase !== 'playing' ||
+      runRank(run.cost, run.level.par.keys, run.level.type, run.failureCount) < 4
+    )
+      return;
+    cancelAuto();
+    const count = (failures.get(run.level.id) || 0) + 1;
+    failures.set(run.level.id, count);
+    const insult = composeInsult({
+      tier: count,
+      failures: count,
+      history: store.getState().save.insultHistory,
+      values: { keys: run.keys, par: run.level.par.keys },
+      context: run.failureContext || 'any',
+    });
+    store.update((state) => ({
+      ...state,
+      run: {
+        ...state.run,
+        phase: 'terminated',
+        consecutiveFailures: count,
+        message: `TERMINATED. ${insult.text}`,
+        restartCommand: '',
+      },
+      save: { ...state.save, insultHistory: insult.history },
     }));
+    const expected = run.session;
+    const command = ':e!';
+    let index = 0;
+    function typeRestart() {
+      restartTimer = null;
+      if (store.getState().run?.session !== expected) return;
+      if (index === command.length) {
+        start(run.level, true);
+        return;
+      }
+      updateRun((current) => ({ ...current, restartCommand: command.slice(0, ++index) }));
+      restartTimer = schedule(typeRestart, 350);
+    }
+    restartTimer = schedule(typeRestart, 2200);
+  }
+  function input(cost, mode, key) {
+    if (store.getState().run?.phase !== 'playing') return;
+    updateRun((run) => {
+      const streak = motionPenalty(
+        run.streak,
+        key,
+        mode,
+        run.level.type === 'briefing' ? null : run.level.settings.spamPenalty,
+      );
+      return {
+        ...run,
+        mode: mode || run.mode,
+        streak,
+        cost: run.cost + cost + streak.penalty,
+        keys: run.keys + (cost > 0 ? 1 : 0),
+        failureContext: streak.penalty ? 'spam_motion' : run.failureContext,
+      };
+    });
+    checkTermination();
+  }
+  function failure(context = 'any') {
+    const { run } = store.getState();
+    if (
+      !run ||
+      run.phase !== 'playing' ||
+      run.level.type === 'briefing' ||
+      now() - run.lastFailure < 1500
+    )
+      return false;
+    updateRun((current) => ({
+      ...current,
+      failureCount: current.failureCount + 1,
+      lastFailure: now(),
+      failureContext: context,
+    }));
+    const insult = composeInsult({
+      tier: (failures.get(run.level.id) || 0) + 1,
+      context,
+      history: store.getState().save.insultHistory,
+      values: { keys: run.keys },
+    });
+    store.update((state) => ({
+      ...state,
+      run: { ...state.run, message: insult.text },
+      save: { ...state.save, insultHistory: insult.history },
+    }));
+    checkTermination();
+    return true;
+  }
+  function referenceCost(cost) {
+    updateRun((run) => ({ ...run, cost, lab: true }));
+  }
+  function clearHistory() {
+    failures.clear();
   }
   function say(message) {
     updateRun((run) => ({ ...run, message }));
@@ -183,10 +292,15 @@ export function createLevelRunner(store, { schedule = setTimeout, cancel = clear
     cancelAuto();
     const run = evaluate(state.run);
     if (!run.ready) {
-      say('The terminal is still waiting. Reach the ◆ with the map intact, then :wq and Enter.');
+      const remaining = run.level.objectives
+        .filter((objective) => !run.objectives[objective.id])
+        .map((objective) => objective.text)
+        .join(' ');
+      say(`Extraction blocked. ${remaining}`);
       return false;
     }
-    const rankIndex = runRank(run.cost, run.level.par.keys, run.level.type);
+    failures.delete(run.level.id);
+    const rankIndex = runRank(run.cost, run.level.par.keys, run.level.type, run.failureCount);
     const result = {
       levelId: run.level.id,
       title: run.level.title,
@@ -197,7 +311,16 @@ export function createLevelRunner(store, { schedule = setTimeout, cancel = clear
       unscored: run.level.type === 'briefing',
       solution: run.level.solution,
     };
+    if (run.lab) {
+      store.update((current) => ({
+        ...current,
+        result,
+        run: { ...run, phase: 'outro', message: run.level.dialogue.outro[0] },
+      }));
+      return true;
+    }
     const previous = state.save.progress[run.level.id];
+    const oldCareer = careerRank(levels, state.save.progress);
     store.update((current) => ({
       ...current,
       result,
@@ -217,11 +340,17 @@ export function createLevelRunner(store, { schedule = setTimeout, cancel = clear
         },
       },
     }));
+    const newCareer = careerRank(levels, store.getState().save.progress);
+    if (newCareer !== oldCareer)
+      store.update((current) => ({
+        ...current,
+        notice: `Career rank changed: ${oldCareer} → ${newCareer}. HR has updated your cover story.`,
+      }));
     return true;
   }
   function command(name, force = false) {
     const { run } = store.getState();
-    if (!run || run.phase !== 'playing') return;
+    if (!run || !['playing', 'terminated'].includes(run.phase)) return;
     if (name === 'quit' && force) {
       abort();
       return;
@@ -230,15 +359,44 @@ export function createLevelRunner(store, { schedule = setTimeout, cancel = clear
       start(run.level, true);
       return;
     }
+    if (run.phase !== 'playing') return;
+    if (name === 'skip') {
+      if ((failures.get(run.level.id) || 0) < 5) {
+        say('Skip is offered after five consecutive terminations.');
+        return;
+      }
+      store.update((state) => ({
+        ...state,
+        save: {
+          ...state.save,
+          progress: {
+            ...state.save.progress,
+            [run.level.id]: { ...state.save.progress[run.level.id], skipped: true },
+          },
+        },
+      }));
+      abort();
+      return;
+    }
     if (name === 'hint') {
-      say(run.level.hints[Math.min(run.hintIndex, 2)]);
-      updateRun((current) => ({ ...current, hintIndex: current.hintIndex + 1 }));
+      const tier = Math.min(run.hintIndex, 2);
+      const penalty = run.level.type !== 'briefing' && tier > 0 ? 5 : 0;
+      say(
+        `${tier === 2 ? run.level.solution : run.level.hints[tier]} (Hint ${tier + 1}/3; +${penalty} cost.)`,
+      );
+      updateRun((current) => ({
+        ...current,
+        hintIndex: current.hintIndex + 1,
+        cost: current.cost + penalty,
+      }));
+      checkTermination();
       return;
     }
     if (name === 'write' || name === 'wq') {
       updateRun((current) =>
         evaluate({
           ...current,
+          writes: current.writes + (name === 'write' ? 1 : 0),
           buffers: current.buffers.map((buffer) => ({ ...buffer, savedText: buffer.text })),
         }),
       );
@@ -271,5 +429,18 @@ export function createLevelRunner(store, { schedule = setTimeout, cancel = clear
     if (store.getState().run?.phase === 'outro')
       store.update((state) => ({ ...state, screen: 'result', run: null }));
   }
-  return { start, advanceIntro, snapshot, input, blocked, command, abort, showResult, say };
+  return {
+    start,
+    advanceIntro,
+    snapshot,
+    input,
+    referenceCost,
+    clearHistory,
+    failure,
+    blocked,
+    command,
+    abort,
+    showResult,
+    say,
+  };
 }

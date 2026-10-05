@@ -123,7 +123,7 @@
   margin-top: 12px;
 }
 .hub-handler {
-  grid-column: 1 / -1;
+  margin-top: 28px;
   border: 1px solid var(--border);
   border-left: 3px solid var(--accent);
   background: var(--panel);
@@ -346,7 +346,7 @@
 .dialogue-panel {
   grid-area: dialogue;
   border-left: 2px solid var(--accent);
-  padding: 6px 0 6px 18px;
+  padding: 8px 8px 8px 18px;
 }
 .dialogue-panel p {
   font-size: 14px;
@@ -561,9 +561,6 @@
   .hub-summary {
     max-width: 620px;
   }
-  .hub-handler {
-    margin-top: 0;
-  }
   .app-header {
     gap: 12px;
   }
@@ -688,4 +685,13 @@
   display: flex;
   justify-content: flex-end;
   gap: 12px;
+}
+
+.developer-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.75rem;
 }

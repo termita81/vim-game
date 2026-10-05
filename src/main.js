@@ -45,7 +45,42 @@ const store = createStore({
   notice: message,
   loading: false,
 });
-const runner = createLevelRunner(store);
+const developer = new URLSearchParams(location.search).get('dev') === '1';
+const careerLevels = developer
+  ? [
+      ...core.levels,
+      ...core.levels.map((level) => ({ ...level, id: `dev.${level.id}`, type: 'drill' })),
+    ]
+  : core.levels;
+const runner = createLevelRunner(store, { levels: careerLevels });
+let developerDrill = false;
+if (developer) {
+  const panel = cloneTemplate('developer-template');
+  panel.querySelector('[data-action="drill"]').addEventListener('change', (event) => {
+    developerDrill = event.target.checked;
+  });
+  const referenceButton = panel.querySelector('[data-action="solution"]');
+  referenceButton.addEventListener('click', async () => {
+    const run = store.getState().run;
+    if (!run || run.phase !== 'playing') return;
+    const session = run.session;
+    referenceButton.disabled = true;
+    let report;
+    try {
+      report = await editor.reference(run.level.solution);
+    } finally {
+      referenceButton.disabled = false;
+    }
+    if (store.getState().run?.session === session)
+      runner.say(
+        `Reference cost ${report.cost}; computed par ${report.cost + 2}. ${report.ready ? 'Objectives met.' : 'Objectives incomplete.'}`,
+      );
+  });
+  panel
+    .querySelector('[data-action="failure"]')
+    .addEventListener('click', () => runner.failure('any'));
+  document.querySelector('.app-shell').append(panel);
+}
 let editor;
 let editorFactory;
 let missionUI;
@@ -68,6 +103,7 @@ function openJourneyReset() {
 resetDialog.addEventListener('close', () => {
   const state = store.getState();
   if (resetDialog.returnValue === 'reset' && state.screen === 'hub' && !state.loading) {
+    runner.clearHistory();
     const { data, persisted } = resetJourney(storage, state.save);
     persist = persisted;
     previousSave = data;
@@ -98,13 +134,25 @@ async function start(id) {
   store.update((state) => ({ ...state, loading: true, notice: persist ? '' : state.notice }));
   try {
     const [level, module] = await Promise.all([
-      loadLevel([core], id),
+      loadLevel([core], id.replace(/^dev\./, '')),
       import('./editor/vim-setup.js'),
     ]);
     if (request !== loadRequest) return;
     editorFactory = module.createGameEditor;
     store.update((state) => ({ ...state, loading: false }));
-    runner.start(level);
+    runner.start(
+      developerDrill || (developer && id.startsWith('dev.'))
+        ? {
+            ...level,
+            id: `dev.${level.id}`,
+            type: 'drill',
+            settings: {
+              ...level.settings,
+              spamPenalty: { keys: ['h', 'j', 'k', 'l'], threshold: 5, penalty: 2 },
+            },
+          }
+        : level,
+    );
   } catch (error) {
     store.update((state) => ({
       ...state,
@@ -145,11 +193,13 @@ function mountMission(run) {
     mount,
     run.buffers[0],
     {
-      active: () => store.getState().run?.phase !== 'outro',
+      active: () => ['intro', 'playing'].includes(store.getState().run?.phase),
       snapshot: runner.snapshot,
+      referenceCost: runner.referenceCost,
+      ready: () => Boolean(store.getState().run?.ready),
       input(cost, label, mode) {
         if (store.getState().run?.phase === 'intro') runner.advanceIntro(true);
-        runner.input(cost, mode);
+        runner.input(cost, mode, label);
         if (store.getState().save.settings.keyOverlay) overlay.push(label);
       },
       blocked: runner.blocked,
@@ -214,9 +264,10 @@ function render(state) {
   }
   if (state.screen === 'hub') {
     if (screen !== 'hub') cleanupMission();
-    renderHub(stage, core, state.save, start, openJourneyReset);
+    renderHub(stage, core, state.save, start, openJourneyReset, careerLevels);
     stage.querySelector('[data-action="reset-journey"]').disabled = state.loading;
-    stage.querySelector('.primary-button').disabled = state.loading;
+    for (const button of stage.querySelectorAll('[data-action="launch"]'))
+      button.disabled ||= state.loading;
   } else if (state.screen === 'mission') {
     if (mountedSession !== state.run.session) mountMission(state.run);
     missionUI.hud(state.run);

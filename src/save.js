@@ -65,6 +65,7 @@ export function validateSave(data) {
       Number.isInteger(entry.attempts) &&
       entry.attempts >= 0 &&
       typeof entry.completed === 'boolean' &&
+      (entry.skipped === undefined || typeof entry.skipped === 'boolean') &&
       (entry.bestRank === null ||
         (Number.isInteger(entry.bestRank) && entry.bestRank >= 0 && entry.bestRank <= 4)) &&
       (entry.bestPoints === null || nonnegative(entry.bestPoints)),

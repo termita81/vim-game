@@ -1,6 +1,6 @@
 # Ghost Protocol
 
-A silent browser game for learning Vim through play. Phase 1 includes the mission hub and the playable **0.1 — Day One** briefing.
+A silent browser game for learning Vim through play. The mission hub includes three playable onboarding Briefings: **0.1 — Day One**, **0.2 — Typing Is for Amateurs**, and **0.3 — Sign Here**.
 
 Run from this directory:
 
@@ -16,7 +16,7 @@ Settings offer green, amber, and grey themes; S/M/L editor fonts; a keystroke ov
 
 To start over, use **Reset journey** on the home screen and confirm. This clears progress and journey history while keeping display and keyboard settings. If storage is unavailable, the reset applies only to the current session.
 
-Developer tools remain separate: [editor spike](http://localhost:8000/tools/spike.html) and [Key Lab](http://localhost:8000/tools/keylab.html).
+Developer tools remain separate: [editor spike](http://localhost:8000/tools/spike.html) and [Key Lab](http://localhost:8000/tools/keylab.html). Phase 2 adds [Insult Lab](http://localhost:8000/tools/insult-lab.html) and a Level Lab enabled with [`?dev=1`](http://localhost:8000/?dev=1).
 
 For development checks, use Node 22.13+ on the 22.x line or Node 24+:
 
@@ -27,4 +27,4 @@ npm run check
 
 This checks Prettier formatting, runs ESLint, and runs targeted Node tests. Use `npm run format` to apply formatting. Tests cover core flow, objectives, cost, persistence, and shortcut handling order. No bundler or transpiler is used.
 
-See [Phase 1 verification and owner playtest](docs/PHASE-1.md), [quality policy](docs/QUALITY.md), [spike findings](docs/SPIKE-FINDINGS.md), [fidelity notes](docs/FIDELITY.md), and [the roadmap](specs/roadmap.md).
+See [Phase 2 scoring and labs](docs/PHASE-2.md), [Phase 1 verification and owner playtest](docs/PHASE-1.md), [quality policy](docs/QUALITY.md), [spike findings](docs/SPIKE-FINDINGS.md), [fidelity notes](docs/FIDELITY.md), and [the roadmap](specs/roadmap.md).

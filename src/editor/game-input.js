@@ -23,7 +23,7 @@ export function gameInput(view, cm, callbacks) {
     else view.focus();
   }
   function keydown(event) {
-    if (generatedEscapes.has(event)) return;
+    if (generatedEscapes.has(event) || callbacks.generated?.(event)) return;
     if (!callbacks.active()) {
       event.preventDefault();
       event.stopPropagation();

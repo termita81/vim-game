@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Insult Lab — Ghost Protocol</title>
+    <link rel="stylesheet" href="../css/themes.css" />
+    <link rel="stylesheet" href="../css/base.css" />
+  </head>
+  <body>
+    <main style="padding: 2rem; max-width: 1000px; margin: auto">
+      <h1>Insult Lab</h1>
+      <p>Review tone, constraints, and variety. Each draw retains the last 30 combinations.</p>
+      <label
+        >Tier
+        <select id="tier">
+          <option>1</option>
+          <option>2</option>
+          <option>3</option>
+          <option>4</option>
+        </select></label
+      >
+      <label
+        >Context
+        <select id="context">
+          <option value="any">Any failure</option>
+          <option value="spam_motion">Motion spam</option>
+        </select></label
+      >
+      <label
+        >Kind
+        <select id="kind">
+          <option value="fail">Failure</option>
+          <option value="praise">Praise</option>
+          <option value="hint">Hint offer</option>
+        </select></label
+      >
+      <button id="generate" type="button">Generate 100 samples</button>
+      <p id="diagnostics" role="status"></p>
+      <ol id="samples"></ol>
+      <h2>Pools and templates</h2>
+      <pre id="data"></pre>
+    </main>
+    <template id="sample-template"><li></li></template>
+    <script type="module" src="insult-lab.js"></script>
+  </body>
+</html>

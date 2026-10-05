@@ -5,6 +5,8 @@ import { vim, Vim, getCM } from '@replit/codemirror-vim';
 import { relativeNumbers } from './relative-numbers.js';
 import { gameInput } from './game-input.js';
 import { inputMode } from './keys.js';
+import { keyCost } from '../game/keystrokes.js';
+import { referenceKeys } from '../game/reference.js';
 
 const editors = new WeakMap();
 for (const [name, prefix] of [
@@ -13,6 +15,7 @@ for (const [name, prefix] of [
   ['edit', 'e'],
   ['wq', 'wq'],
   ['hint', 'hint'],
+  ['skip', 'skip'],
 ]) {
   Vim.defineEx(name, prefix, (cm, params) => {
     const owner = editors.get(cm.cm6);
@@ -50,6 +53,7 @@ export function createGameEditor(parent, buffer, callbacks, settings) {
       .reduce((sum, text) => sum + text.length + 1, 0) + column;
   let timer;
   let destroyed = false;
+  const replayEvents = new WeakSet();
   let relative = settings.relativeNumber;
   let number = true;
   function snapshot() {
@@ -102,7 +106,11 @@ export function createGameEditor(parent, buffer, callbacks, settings) {
     changed();
   };
   cm.on('vim-mode-change', modeChanged);
-  const cleanupInput = gameInput(view, cm, { ...callbacks, changed });
+  const cleanupInput = gameInput(view, cm, {
+    ...callbacks,
+    changed,
+    generated: (event) => replayEvents.has(event),
+  });
   const owner = {
     command(name, force) {
       // Ex callbacks execute while Vim is closing its prompt; destroy after that unwinds.
@@ -139,6 +147,41 @@ export function createGameEditor(parent, buffer, callbacks, settings) {
   applySettings(settings);
   return {
     snapshot,
+    async reference(solution) {
+      const keys = referenceKeys(solution);
+      let cost = 0;
+      for (const key of keys) {
+        if (destroyed) break;
+        const prompt = cm.state.dialog?.querySelector('input');
+        const mode = prompt ? 'command-line' : inputMode(cm, document.activeElement);
+        const event = {
+          key: key === '<CR>' ? 'Enter' : key === '<Esc>' ? 'Escape' : key,
+          ctrlKey: false,
+          altKey: false,
+          metaKey: false,
+        };
+        cost += keyCost(event, mode);
+        callbacks.referenceCost(cost);
+        if (prompt) {
+          if (key === '<CR>' || key === '<Esc>') {
+            const event = new KeyboardEvent('keydown', {
+              key: key === '<CR>' ? 'Enter' : 'Escape',
+              keyCode: key === '<CR>' ? 13 : 27,
+              bubbles: true,
+            });
+            replayEvents.add(event);
+            prompt.dispatchEvent(event);
+          } else {
+            prompt.value += key;
+            prompt.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+        } else if (mode === 'insert' && key.length === 1) cm.replaceSelection(key, 'end');
+        else Vim.handleKey(cm, key);
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      }
+      if (!destroyed) callbacks.snapshot(snapshot());
+      return { cost, ready: callbacks.ready() };
+    },
     focus() {
       (cm.state.dialog?.querySelector('input') || view.contentDOM).focus();
     },

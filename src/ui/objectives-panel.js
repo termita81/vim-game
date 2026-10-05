@@ -4,6 +4,8 @@ import { cloneTemplate } from './dom.js';
 export function mountObjectives(parent, level) {
   const panel = cloneTemplate('objectives-template').firstElementChild;
   const objectives = panel.querySelector('.objectives-section');
+  panel.querySelector('.objective-help p').textContent =
+    'Preserve the fields named in the objectives. :e! restores a fresh copy.';
   const controls = panel.querySelector('.controls-section');
   let selected = 0;
   const tabButtons = [...panel.querySelectorAll('.side-tab')];
@@ -59,7 +61,7 @@ export function mountObjectives(parent, level) {
     }
     extraction.textContent = run.ready
       ? 'Extraction ready — :wq ↵'
-      : 'Reach the terminal, then :wq ↵ to extract.';
+      : 'Complete the objectives, then :wq ↵ to extract.';
     extractionItem.classList.toggle('is-ready', run.ready);
   };
 }

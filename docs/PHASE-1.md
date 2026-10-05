@@ -66,7 +66,7 @@ Windows Ctrl-w remains deferred to the owner's later Key Lab test, as requested.
 
 ### Intermittent briefing button clipping — 2026-10-02
 
-The owner reports that, sometimes when beginning a mission, the briefing’s **Continue** and **Begin mission** buttons are clipped on their right side. This does not happen consistently. Browser, viewport, font setting, and a reliable triggering sequence have not yet been recorded. Investigation and a fix remain pending; recheck both buttons during Phase 1 layout signoff.
+The owner reports that, sometimes when beginning a mission, the briefing’s **Continue** and **Begin mission** buttons are clipped on their right side. This does not happen consistently. Browser, viewport, font setting, and a reliable triggering sequence have not yet been recorded. Investigation and a fix remain pending; recheck both buttons during Phase 1 layout signoff. On 2026-10-05, the owner asked to retain this issue and continue with Phase 2.
 
 ### Height guard follow-up
 
