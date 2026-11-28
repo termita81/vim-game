@@ -1,11 +1,11 @@
-import { EditorState, Compartment } from '@codemirror/state';
+import { EditorState, Compartment, Transaction } from '@codemirror/state';
 import { EditorView, drawSelection, highlightActiveLineGutter, keymap } from '@codemirror/view';
 import { history, defaultKeymap, historyKeymap } from '@codemirror/commands';
 import { vim, Vim, getCM } from '@replit/codemirror-vim';
 import { relativeNumbers } from './relative-numbers.js';
 import { gameInput } from './game-input.js';
 import { inputMode } from './keys.js';
-import { keyCost } from '../game/keystrokes.js';
+import { keyCost, keyLabel } from '../game/keystrokes.js';
 import { referenceKeys } from '../game/reference.js';
 
 const editors = new WeakMap();
@@ -16,6 +16,7 @@ for (const [name, prefix] of [
   ['wq', 'wq'],
   ['hint', 'hint'],
   ['skip', 'skip'],
+  ['toolkit', 'toolkit'],
 ]) {
   Vim.defineEx(name, prefix, (cm, params) => {
     const owner = editors.get(cm.cm6);
@@ -45,6 +46,7 @@ export function createGameEditor(parent, buffer, callbacks, settings) {
   Vim.resetVimGlobalState_();
   const numbers = relativeNumbers();
   const editable = new Compartment();
+  const undoHistory = new Compartment();
   const [line, column] = buffer.cursor;
   const offset =
     buffer.text
@@ -79,7 +81,7 @@ export function createGameEditor(parent, buffer, callbacks, settings) {
       extensions: [
         vim(),
         keymap.of([...defaultKeymap, ...historyKeymap]),
-        history(),
+        undoHistory.of(history()),
         drawSelection(),
         EditorView.darkTheme.of(true),
         EditorState.allowMultipleSelections.of(true),
@@ -108,6 +110,8 @@ export function createGameEditor(parent, buffer, callbacks, settings) {
   cm.on('vim-mode-change', modeChanged);
   const cleanupInput = gameInput(view, cm, {
     ...callbacks,
+    // Preserve visited checkpoints even when key repeat outruns the snapshot debounce.
+    beforeInput: () => callbacks.snapshot(snapshot()),
     changed,
     generated: (event) => replayEvents.has(event),
   });
@@ -155,13 +159,20 @@ export function createGameEditor(parent, buffer, callbacks, settings) {
         const prompt = cm.state.dialog?.querySelector('input');
         const mode = prompt ? 'command-line' : inputMode(cm, document.activeElement);
         const event = {
-          key: key === '<CR>' ? 'Enter' : key === '<Esc>' ? 'Escape' : key,
-          ctrlKey: false,
+          key:
+            key === '<CR>'
+              ? 'Enter'
+              : key === '<Esc>'
+                ? 'Escape'
+                : /^<C-.>$/i.test(key)
+                  ? key[3]
+                  : key,
+          ctrlKey: /^<C-.>$/i.test(key),
           altKey: false,
           metaKey: false,
         };
         cost += keyCost(event, mode);
-        callbacks.referenceCost(cost);
+        callbacks.referenceCost(cost, keyLabel(event), mode);
         if (prompt) {
           if (key === '<CR>' || key === '<Esc>') {
             const event = new KeyboardEvent('keydown', {
@@ -177,6 +188,7 @@ export function createGameEditor(parent, buffer, callbacks, settings) {
           }
         } else if (mode === 'insert' && key.length === 1) cm.replaceSelection(key, 'end');
         else Vim.handleKey(cm, key);
+        if (!destroyed) callbacks.snapshot(snapshot());
         await new Promise((resolve) => setTimeout(resolve, 30));
       }
       if (!destroyed) callbacks.snapshot(snapshot());
@@ -186,6 +198,26 @@ export function createGameEditor(parent, buffer, callbacks, settings) {
       (cm.state.dialog?.querySelector('input') || view.contentDOM).focus();
     },
     settings: applySettings,
+    applyRuleEdit(text) {
+      const before = view.state.doc.toString();
+      if (before === text) return;
+      let from = 0;
+      while (from < before.length && from < text.length && before[from] === text[from]) from++;
+      let oldEnd = before.length;
+      let newEnd = text.length;
+      while (oldEnd > from && newEnd > from && before[oldEnd - 1] === text[newEnd - 1]) {
+        oldEnd--;
+        newEnd--;
+      }
+      // A restore is an undo checkpoint: old inverse edits could otherwise duplicate
+      // text restored at the same boundary, or resurrect the erased work.
+      view.dispatch({ effects: undoHistory.reconfigure([]) });
+      view.dispatch({
+        changes: { from, to: oldEnd, insert: text.slice(from, newEnd) },
+        effects: undoHistory.reconfigure(history()),
+        annotations: [Transaction.addToHistory.of(false), Transaction.userEvent.of('rule')],
+      });
+    },
     freeze() {
       view.dispatch({ effects: editable.reconfigure(EditorView.editable.of(false)) });
     },

@@ -22,7 +22,7 @@ export default {
   extract: 'wq',
   par: { keys: 18, seconds: null },
   solution: 'jjjllllllllll:wq<CR>',
-  toolkit: { introduces: ['hjkl', 'Esc'], recalls: [] },
+  toolkit: { introduces: ['hjkl', 'Esc', ':wq'], recalls: [] },
   settings: { spamPenalty: null, relativeNumber: false },
   buffers: [{ name: 'reception.txt', text, cursor: [4, 7] }],
   windows: null,

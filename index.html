@@ -131,9 +131,12 @@
           <div class="career">
             <span class="label">CAREER RANK</span><strong>Intern</strong
             ><span class="muted">Probationary. Naturally.</span>
-            <button type="button" class="reset-journey-button" data-action="reset-journey">
-              Reset journey
-            </button>
+            <div class="journey-actions">
+              <button type="button" class="reset-journey-button" data-action="reset-journey">
+                Reset journey
+              </button>
+              <button type="button" class="primary-button" data-action="continue">Continue</button>
+            </div>
           </div>
           <aside class="hub-handler">
             <span class="handler-label">OPERATION GHOST PROTOCOL / :wq</span>
@@ -197,7 +200,8 @@
           <span class="label">RUN RANK</span><strong data-field="rank"></strong>
         </div>
         <div class="hud-cell">
-          <span class="label">VIM MODE</span><strong data-field="mode"></strong>
+          <span class="label">VIM MODE</span
+          ><strong class="vim-mode-badge" data-field="mode"></strong>
         </div>
         <span class="briefing-badge">UNSCORED BRIEFING</span>
       </div>
@@ -232,7 +236,7 @@
             role="tab"
             aria-controls="controls-tabpanel"
           >
-            Controls
+            Toolkit
           </button>
         </div>
         <section
@@ -247,22 +251,35 @@
               <span class="objective-mark" aria-hidden="true">○</span>
               <p class="extraction-note">Reach the terminal, then :wq ↵ to extract.</p>
             </li>
-            <li class="objective-item objective-help">
-              <span class="objective-mark" aria-hidden="true">○</span>
-              <p>Keep the map intact. If you accidentally edit it, :e! restores a fresh copy.</p>
-            </li>
           </ul>
+          <p class="objective-help">
+            Preserve the fields named in the objectives. <code>:e!</code> restores a fresh copy.
+          </p>
         </section>
         <section
           class="controls-section"
           id="controls-tabpanel"
           role="tabpanel"
           aria-labelledby="side-tab-1"
+          tabindex="-1"
         >
-          <h2 class="section-heading">Field reference</h2>
+          <h2 class="section-heading">Toolkit</h2>
+          <p class="toolkit-help muted">
+            New commands glow. Five uses settle them into your toolkit.
+          </p>
+          <ul class="toolkit-list"></ul>
+          <h2 class="section-heading">Mission controls</h2>
           <dl class="controls-list"></dl>
         </section>
       </aside>
+    </template>
+    <template id="toolkit-entry-template">
+      <li class="toolkit-entry">
+        <kbd data-field="keys"></kbd>
+        <span class="toolkit-mastery" data-field="mastery"></span>
+        <p data-field="description"></p>
+        <code data-field="example"></code>
+      </li>
     </template>
     <template id="objective-template"
       ><li class="objective objective-item">

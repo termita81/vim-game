@@ -2,6 +2,7 @@ import { createStore } from './store.js';
 import { readSave, writeSave, resetJourney } from './save.js';
 import { createLevelRunner } from './game/level-runner.js';
 import { loadLevel } from './game/level-loader.js';
+import { unlockCommands } from './game/toolkit.js';
 import core from './content/packs/core/index.js';
 import { cloneTemplate } from './ui/dom.js';
 import { renderHub } from './ui/hub.js';
@@ -52,7 +53,10 @@ const careerLevels = developer
       ...core.levels.map((level) => ({ ...level, id: `dev.${level.id}`, type: 'drill' })),
     ]
   : core.levels;
-const runner = createLevelRunner(store, { levels: careerLevels });
+const runner = createLevelRunner(store, {
+  levels: careerLevels,
+  applyRuleEdit: (_name, text) => editor?.applyRuleEdit(text),
+});
 let developerDrill = false;
 if (developer) {
   const panel = cloneTemplate('developer-template');
@@ -123,6 +127,7 @@ resetDialog.addEventListener('close', () => {
 function cleanupMission() {
   editor?.destroy();
   missionUI?.overlay.destroy();
+  missionUI?.dialogue.destroy();
   editor = null;
   missionUI = null;
   mountedSession = null;
@@ -133,13 +138,24 @@ async function start(id) {
   const request = ++loadRequest;
   store.update((state) => ({ ...state, loading: true, notice: persist ? '' : state.notice }));
   try {
-    const [level, module] = await Promise.all([
+    const completed = core.levels.filter(
+      (entry) => store.getState().save.progress[entry.id]?.completed,
+    );
+    const [level, module, learned] = await Promise.all([
       loadLevel([core], id.replace(/^dev\./, '')),
       import('./editor/vim-setup.js'),
+      Promise.all(completed.map((entry) => loadLevel([core], entry.id))),
     ]);
     if (request !== loadRequest) return;
     editorFactory = module.createGameEditor;
-    store.update((state) => ({ ...state, loading: false }));
+    store.update((state) => ({
+      ...state,
+      loading: false,
+      save: {
+        ...state.save,
+        toolkit: learned.reduce(unlockCommands, state.save.toolkit),
+      },
+    }));
     runner.start(
       developerDrill || (developer && id.startsWith('dev.'))
         ? {
@@ -175,7 +191,7 @@ function mountMission(run) {
   mission.querySelector('[data-field="filename"]').textContent = run.buffers[0].name;
   const mount = mission.querySelector('.editor-mount');
   const status = document.getElementById('game-status');
-  const objectives = mountObjectives(grid, run.level);
+  const objectives = mountObjectives(grid, run.level, core.commands);
   const dialogue = mountDialogue(grid, {
     next: () =>
       store.getState().run?.phase === 'outro' ? runner.showResult() : runner.advanceIntro(),
@@ -193,17 +209,19 @@ function mountMission(run) {
     mount,
     run.buffers[0],
     {
-      active: () => ['intro', 'playing'].includes(store.getState().run?.phase),
+      active: () => store.getState().run?.phase === 'playing',
       snapshot: runner.snapshot,
       referenceCost: runner.referenceCost,
       ready: () => Boolean(store.getState().run?.ready),
       input(cost, label, mode) {
-        if (store.getState().run?.phase === 'intro') runner.advanceIntro(true);
         runner.input(cost, mode, label);
         if (store.getState().save.settings.keyOverlay) overlay.push(label);
       },
       blocked: runner.blocked,
-      command: runner.command,
+      command(name, force) {
+        if (name === 'toolkit') missionUI.objectives.showToolkit();
+        else runner.command(name, force);
+      },
       say: runner.say,
       mode(mode) {
         store.update((state) => (state.run ? { ...state, run: { ...state.run, mode } } : state));
@@ -253,7 +271,8 @@ function render(state) {
     link.tabIndex = enabled ? 0 : -1;
   }
   if (state.screen === 'mission') {
-    document.getElementById('mission-act').textContent = `ACT ${state.run.level.act} / ONBOARDING`;
+    document.getElementById('mission-act').textContent =
+      `ACT ${state.run.level.act} / ${core.actTitles[state.run.level.act].toUpperCase()}`;
     document.getElementById('mission-title').textContent =
       `${state.run.level.id} / ${state.run.level.title}`;
   }
@@ -264,14 +283,13 @@ function render(state) {
   }
   if (state.screen === 'hub') {
     if (screen !== 'hub') cleanupMission();
-    renderHub(stage, core, state.save, start, openJourneyReset, careerLevels);
-    stage.querySelector('[data-action="reset-journey"]').disabled = state.loading;
-    for (const button of stage.querySelectorAll('[data-action="launch"]'))
+    renderHub(stage, core, state.save, start, openJourneyReset, careerLevels, developer);
+    for (const button of stage.querySelectorAll('[data-action="launch"], .journey-actions button'))
       button.disabled ||= state.loading;
   } else if (state.screen === 'mission') {
     if (mountedSession !== state.run.session) mountMission(state.run);
     missionUI.hud(state.run);
-    missionUI.objectives(state.run, state.save.settings);
+    missionUI.objectives(state.run, state.save.settings, state.save.toolkit);
     missionUI.dialogue.update(state.run);
     const modified = state.run.buffers[0].text !== state.run.buffers[0].savedText;
     missionUI.status.textContent = `${state.run.mode.toUpperCase()}${modified ? ' · MODIFIED' : ''}  /  ${state.run.cursor.line}:${state.run.cursor.column + 1}`;

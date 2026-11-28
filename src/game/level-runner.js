@@ -2,11 +2,19 @@ import { evaluateObjectives, objectivesMet } from './objectives.js';
 import { composeInsult } from './insults.js';
 import { careerRank, motionPenalty } from './scoring.js';
 import { runRank, RANKS } from './scoring.js';
+import { unlockCommands, matchCommand } from './toolkit.js';
+import { dueKeyRules } from './rules.js';
 
 /** Run one mission, publishing all flow, progress, and cost changes through the store. */
 export function createLevelRunner(
   store,
-  { schedule = setTimeout, cancel = clearTimeout, now = Date.now, levels = [] } = {},
+  {
+    schedule = setTimeout,
+    cancel = clearTimeout,
+    now = Date.now,
+    levels = [],
+    applyRuleEdit = () => {},
+  } = {},
 ) {
   let session = 0;
   let autoTimer = null;
@@ -15,6 +23,9 @@ export function createLevelRunner(
   function cancelAuto() {
     if (autoTimer !== null) cancel(autoTimer);
     autoTimer = null;
+  }
+  function cancelPending() {
+    cancelAuto();
     if (restartTimer !== null) cancel(restartTimer);
     restartTimer = null;
   }
@@ -51,6 +62,7 @@ export function createLevelRunner(
       keys: run.keys,
       seconds: 0,
       writes: run.writes,
+      used: (command) => run.usedCommands[command] || 0,
     };
   }
   function evaluate(run) {
@@ -70,7 +82,7 @@ export function createLevelRunner(
     store.update((state) => (state.run ? { ...state, run: change(state.run) } : state));
   }
   function start(level, restart = false) {
-    cancelAuto();
+    cancelPending();
     const state = store.getState();
     const entry = state.save.progress[level.id] || {
       attempts: 0,
@@ -95,6 +107,11 @@ export function createLevelRunner(
       cursor: { line, column, offset },
       mode: 'normal',
       keys: 0,
+      ruleKeys: 0,
+      lastRuleKey: 0,
+      rulesFired: {},
+      usedCommands: {},
+      commandState: {},
       failureCount: 0,
       lastFailure: -Infinity,
       streak: null,
@@ -115,7 +132,11 @@ export function createLevelRunner(
         run.consecutiveFailures >= 5
           ? ' :hint is available; :skip lets you return later.'
           : ' :hint is available for a shorter route.';
-    if (skip && !restart) run.message = 'Complete the objectives, then :wq and Enter to extract.';
+    if (skip && !restart)
+      run.message =
+        level.extract === 'auto'
+          ? 'Complete the objectives. Extraction is automatic.'
+          : 'Complete the objectives, then :wq and Enter to extract.';
     store.update((current) => ({
       ...current,
       screen: 'mission',
@@ -123,6 +144,7 @@ export function createLevelRunner(
       run,
       save: {
         ...current.save,
+        toolkit: unlockCommands(current.save.toolkit, level),
         progress: {
           ...current.save.progress,
           [level.id]: { ...entry, attempts: entry.attempts + 1 },
@@ -147,7 +169,10 @@ export function createLevelRunner(
       run: {
         ...state.run,
         phase: 'playing',
-        message: 'Complete the objectives. :wq and Enter extracts; :q! and Enter aborts.',
+        message:
+          run.level.extract === 'auto'
+            ? 'Complete the objectives to extract automatically. :q! and Enter aborts.'
+            : 'Complete the objectives. :wq and Enter extracts; :q! and Enter aborts.',
       },
       save: { ...state.save, seen: { ...state.save.seen, [`${run.level.id}.intro`]: true } },
     }));
@@ -166,7 +191,79 @@ export function createLevelRunner(
         ),
       }),
     );
+    runRules();
     checkAuto();
+  }
+  function runRules() {
+    const { run } = store.getState();
+    if (!run || run.phase !== 'playing') return;
+    const due = dueKeyRules(run.level.rules, run.lastRuleKey, run.ruleKeys, run.rulesFired);
+    updateRun((current) => ({ ...current, lastRuleKey: current.ruleKeys }));
+    for (const rule of due) {
+      const current = store.getState().run;
+      if (current?.session !== run.session || current.phase !== 'playing') break;
+      const state = context(current);
+      const api = {
+        ...state,
+        buf(name) {
+          return {
+            ...state.buf(name),
+            revert() {
+              const buffer = store.getState().run.buffers.find((item) => item.name === name);
+              updateRun((latest) =>
+                evaluate({
+                  ...latest,
+                  buffers: latest.buffers.map((item) =>
+                    item.name === name ? { ...item, text: item.savedText } : item,
+                  ),
+                }),
+              );
+              applyRuleEdit(name, buffer.savedText);
+            },
+          };
+        },
+        say(line) {
+          if (store.getState().run?.phase === 'playing')
+            say(run.level.dialogue.lines?.[line]?.[0] || line);
+        },
+        fail(reason) {
+          return failure(run.level.failureReasons?.[reason] || reason);
+        },
+      };
+      if (rule.when && !rule.when(api)) continue;
+      updateRun((latest) => ({
+        ...latest,
+        rulesFired: { ...latest.rulesFired, [rule.id]: true },
+      }));
+      rule.do(api);
+    }
+    updateRun((current) => evaluate(current));
+  }
+  function recognize(key, mode, measured = false) {
+    if (!key) return;
+    const { run, save } = store.getState();
+    const commandState = matchCommand(run.commandState, key, mode);
+    const command = commandState.command;
+    store.update((state) => ({
+      ...state,
+      run: {
+        ...state.run,
+        commandState,
+        usedCommands: command
+          ? { ...state.run.usedCommands, [command]: (state.run.usedCommands[command] || 0) + 1 }
+          : state.run.usedCommands,
+      },
+      save:
+        command && save.toolkit[command]?.uses < 5 && !measured
+          ? {
+              ...state.save,
+              toolkit: {
+                ...state.save.toolkit,
+                [command]: { uses: Math.min(5, save.toolkit[command].uses + 1) },
+              },
+            }
+          : state.save,
+    }));
   }
   function checkTermination() {
     const { run } = store.getState();
@@ -176,7 +273,7 @@ export function createLevelRunner(
       runRank(run.cost, run.level.par.keys, run.level.type, run.failureCount) < 4
     )
       return;
-    cancelAuto();
+    cancelPending();
     const count = (failures.get(run.level.id) || 0) + 1;
     failures.set(run.level.id, count);
     const insult = composeInsult({
@@ -227,9 +324,11 @@ export function createLevelRunner(
         streak,
         cost: run.cost + cost + streak.penalty,
         keys: run.keys + (cost > 0 ? 1 : 0),
+        ruleKeys: run.ruleKeys + (cost > 0 ? 1 : 0),
         failureContext: streak.penalty ? 'spam_motion' : run.failureContext,
       };
     });
+    recognize(key, mode);
     checkTermination();
   }
   function failure(context = 'any') {
@@ -261,8 +360,9 @@ export function createLevelRunner(
     checkTermination();
     return true;
   }
-  function referenceCost(cost) {
-    updateRun((run) => ({ ...run, cost, lab: true }));
+  function referenceCost(cost, key, mode) {
+    updateRun((run) => ({ ...run, cost, lab: true, ruleKeys: run.ruleKeys + (key ? 1 : 0) }));
+    if (key) recognize(key, mode, true);
   }
   function clearHistory() {
     failures.clear();
@@ -283,13 +383,13 @@ export function createLevelRunner(
     }));
   }
   function abort() {
-    cancelAuto();
+    cancelPending();
     store.update((state) => ({ ...state, screen: 'hub', run: null, result: null }));
   }
   function complete() {
     const state = store.getState();
     if (!state.run || state.run.phase !== 'playing') return false;
-    cancelAuto();
+    cancelPending();
     const run = evaluate(state.run);
     if (!run.ready) {
       const remaining = run.level.objectives
@@ -401,7 +501,10 @@ export function createLevelRunner(
         }),
       );
       if (name === 'wq') complete();
-      else say(`"${run.buffers[0].name}" written. The filing cabinet sends its regards.`);
+      else {
+        say(`"${run.buffers[0].name}" written. The filing cabinet sends its regards.`);
+        checkAuto();
+      }
       return;
     }
     if (name === 'quit') {

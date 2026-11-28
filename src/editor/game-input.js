@@ -24,7 +24,9 @@ export function gameInput(view, cm, callbacks) {
   }
   function keydown(event) {
     if (generatedEscapes.has(event) || callbacks.generated?.(event)) return;
+    callbacks.beforeInput?.();
     if (!callbacks.active()) {
+      if (event.key === 'Tab') return;
       event.preventDefault();
       event.stopPropagation();
       return;

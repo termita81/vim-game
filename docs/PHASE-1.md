@@ -6,7 +6,7 @@ Implemented on 2026-10-01. Ready for owner playtest; owner exit-criteria signoff
 
 `index.html` is now the game. Developer pages remain under `tools/` and are not linked from the player's interface.
 
-The hub shows career rank **Intern** and an unlocked **0.1 — Day One**. The level introduces hjkl and Escape/Ctrl-[, explains extraction and abort, and supplies a three-part, skippable handler briefing. Using the editor keyboard also skips the intro. Seen intros are skipped on replay.
+The hub shows career rank **Intern** and an unlocked **0.1 — Day One**. The level introduces hjkl and Escape/Ctrl-[, explains extraction and abort, and supplies a three-part, skippable handler briefing. Use Continue / Begin mission or Skip briefing to proceed; attempted gameplay keys and editor clicks highlight the briefing without changing the mission. Seen intros are skipped on replay. Reduced motion uses a static highlight instead of the pulse.
 
 The player starts on line 4, column 8 (one-based display), reaches the ◆ on line 7, column 18, and extracts with `:wq` and Enter. The document must match the original map, so editing the marker closer cannot bypass the objective. Objective changes are evaluated after editor changes/movement with a 50 ms debounce; ex commands flush the current snapshot before checking extraction.
 
@@ -67,6 +67,10 @@ Windows Ctrl-w remains deferred to the owner's later Key Lab test, as requested.
 ### Intermittent briefing button clipping — 2026-10-02
 
 The owner reports that, sometimes when beginning a mission, the briefing’s **Continue** and **Begin mission** buttons are clipped on their right side. This does not happen consistently. Browser, viewport, font setting, and a reliable triggering sequence have not yet been recorded. Investigation and a fix remain pending; recheck both buttons during Phase 1 layout signoff. On 2026-10-05, the owner asked to retain this issue and continue with Phase 2.
+
+2026-11-28: the Phase 3 implementation lets the button row wrap, prevents button shrinkage,
+reserves scrollbar space, and wraps long handler text. Manual confirmation remains pending;
+the owner will verify appearance and browser behavior.
 
 ### Height guard follow-up
 

@@ -22,3 +22,16 @@ No approximation labels are currently shown because this spike has no Toolkit. A
 The spike's capture listener cancelled Ctrl-[ before CodeMirror could handle it, leaving insert mode active. Browser-default prevention now runs after Vim's input handler. Reproduced and verified corrected in Chromium 153; capture-order regression tests added. In the game, Escape/Ctrl-[, Ctrl-r redo, and Ctrl-v visual block were verified through browser input. The original owner's unknown sequence and other browsers still need confirmation.
 
 The game supplies real save/quit/restart/extraction behavior for its single mission buffer. The spike continues to report interception only. Full multi-window/buffer error semantics remain Phases 6–7.
+
+## Phase 3 Watchdog and verification
+
+Watchdog restores clear the mission's undo history before applying the rule edit outside
+history. This is a game checkpoint, stated in the briefing: `u` cannot undo across a restore.
+Excluding the restore alone from history allowed earlier inverse edits to duplicate restored
+text. Registers survive and cursor positions map through the restore; the broader policy
+for granular live rule edits remains Phase 4 work.
+
+Reference routes exercise native character finds, matching brackets, search / `:noh`, undo /
+redo, change operators, dot repeat, and yank/put. Temporary DOM checks use logical vertical
+coordinates because jsdom has no layout; physical movement, shortcuts, appearance, and Neovim
+comparison remain owner checks. See `docs/PHASE-3.md`.

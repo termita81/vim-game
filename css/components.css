@@ -138,12 +138,19 @@
   margin-bottom: 0;
   color: var(--fg);
 }
-.reset-journey-button {
+.journey-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-left: auto;
-  color: var(--fg);
-  border-color: var(--dim);
+}
+.journey-actions button {
   font-size: 12px;
   white-space: nowrap;
+}
+.reset-journey-button {
+  color: var(--fg);
+  border-color: var(--dim);
 }
 .handler-label {
   color: var(--accent);
@@ -188,9 +195,15 @@
   font-size: 18px;
   font-weight: 500;
 }
-.hud-cell:last-of-type strong {
-  color: var(--accent);
+.hud-cell .vim-mode-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  background: var(--accent);
+  color: var(--bg);
   font-size: 14px;
+  font-weight: 700;
 }
 .briefing-badge {
   margin-left: auto;
@@ -296,6 +309,10 @@
   font-size: 14px;
   color: var(--fg);
 }
+.objectives-section .objective-help {
+  font-size: 12px;
+  color: var(--dim);
+}
 .objectives-list {
   list-style: none;
   margin: 0;
@@ -343,8 +360,56 @@
   margin: 0;
   color: var(--dim);
 }
+.toolkit-list {
+  list-style: none;
+  margin: 0 0 24px;
+  padding: 0;
+}
+.toolkit-help {
+  font-size: 12px;
+}
+.toolkit-entry {
+  border-left: 2px solid var(--accent);
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  background: color-mix(in srgb, var(--accent) calc(var(--learning-glow) * 12%), transparent);
+}
+.toolkit-entry.is-mastered {
+  border-left-color: var(--border);
+}
+.toolkit-entry kbd {
+  color: var(--accent);
+  font-size: 14px;
+}
+.toolkit-entry p,
+.toolkit-entry code {
+  display: block;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  margin: 6px 0 0;
+}
+.toolkit-entry code,
+.toolkit-mastery {
+  color: var(--dim);
+}
+.toolkit-mastery {
+  display: block;
+  font-size: 11px;
+}
+.mission-heading h1 {
+  white-space: normal;
+}
+.mission-heading .mission-act {
+  flex-shrink: 0;
+}
+.assignments {
+  display: grid;
+  gap: 16px;
+  align-self: start;
+}
 .dialogue-panel {
   grid-area: dialogue;
+  min-width: 0;
   border-left: 2px solid var(--accent);
   padding: 8px 8px 8px 18px;
 }
@@ -352,12 +417,27 @@
   font-size: 14px;
   margin-bottom: 10px;
   min-height: 45px;
+  overflow-wrap: anywhere;
 }
 .dialogue-panel .handler-label {
   margin-bottom: 8px;
 }
+.dialogue-panel.is-attention {
+  background: var(--panel-raised);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  animation: briefing-attention 700ms ease-out;
+}
+@keyframes briefing-attention {
+  from {
+    background: var(--selection);
+  }
+  to {
+    background: var(--panel-raised);
+  }
+}
 .dialogue-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   justify-content: flex-end;
   align-items: center;
@@ -367,6 +447,8 @@
   font-size: 11px;
 }
 .dialogue-actions button {
+  flex-shrink: 0;
+  max-width: 100%;
   font-size: 12px;
   padding: 7px 12px;
 }
@@ -660,8 +742,9 @@
   overflow-y: auto;
 }
 #stage[data-screen='mission'] .dialogue-panel {
-  max-height: 150px;
+  max-height: 190px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 @media (max-width: 1279px) {
   #stage[data-screen='mission'] .mission-grid {

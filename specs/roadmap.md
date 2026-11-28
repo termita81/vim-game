@@ -124,7 +124,7 @@ No coverage percentage target. Test observable behavior and edge cases, not priv
 7. Run every level's reference solution via Level Lab.
 8. Try to cheat: retype text manually instead of using the taught command. Expect cost or protected regions to make it unrewarding.
 
-**Exit criteria:** all 15 levels completed by the owner. **Owner signs off on \"fun\"**. If not fun, fix before building more. All level reference solutions run. Content checklist (Constitution 13) signed for each level.
+**Exit criteria:** all 14 levels through A1 completed by the owner. **Owner signs off on \"fun\"**. If not fun, fix before building more. All level reference solutions run. Content checklist (Constitution 13) signed for each level.
 
 ---
 

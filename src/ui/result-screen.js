@@ -21,7 +21,9 @@ export function renderResult(parent, result, actions) {
     'Reference uses Vim key notation: <Esc> returns to normal mode; <CR> is Enter.';
   const hub = section.querySelector('[data-action="hub"]');
   hub.addEventListener('click', actions.hub);
-  section.querySelector('[data-action="replay"]').addEventListener('click', actions.replay);
+  const replay = section.querySelector('[data-action="replay"]');
+  replay.textContent = result.unscored ? 'Replay briefing' : 'Replay mission';
+  replay.addEventListener('click', actions.replay);
   parent.replaceChildren(section);
   hub.focus({ preventScroll: true });
 }

@@ -1,6 +1,6 @@
 # Ghost Protocol
 
-A silent browser game for learning Vim through play. The mission hub includes three playable onboarding Briefings: **0.1 — Day One**, **0.2 — Typing Is for Amateurs**, and **0.3 — Sign Here**.
+A silent browser game for learning Vim through play. The mission hub includes 14 missions through **Audit 1**: three onboarding Briefings, **Act 1 — Lockpicking**, and **Act 2 — Sabotage**. Learn movement, search, editing, undo/redo, repeat, copy/paste, and saving against the Watchdog.
 
 Run from this directory:
 
@@ -27,4 +27,4 @@ npm run check
 
 This checks Prettier formatting, runs ESLint, and runs targeted Node tests. Use `npm run format` to apply formatting. Tests cover core flow, objectives, cost, persistence, and shortcut handling order. No bundler or transpiler is used.
 
-See [Phase 2 scoring and labs](docs/PHASE-2.md), [Phase 1 verification and owner playtest](docs/PHASE-1.md), [quality policy](docs/QUALITY.md), [spike findings](docs/SPIKE-FINDINGS.md), [fidelity notes](docs/FIDELITY.md), and [the roadmap](specs/roadmap.md).
+See [Phase 3 missions, Toolkit, and Watchdog](docs/PHASE-3.md), [Phase 2 scoring and labs](docs/PHASE-2.md), [Phase 1 verification and owner playtest](docs/PHASE-1.md), [quality policy](docs/QUALITY.md), [spike findings](docs/SPIKE-FINDINGS.md), [fidelity notes](docs/FIDELITY.md), and [the roadmap](specs/roadmap.md).
