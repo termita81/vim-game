@@ -158,9 +158,12 @@
             </p>
           </aside>
         </div>
-        <section class="assignments" data-field="assignments">
-          <h2 class="section-heading">Available assignments</h2>
-          <span class="assignment-count">01</span>
+        <section class="assignments" aria-labelledby="assignments-title">
+          <div class="assignments-heading">
+            <h2 class="section-heading" id="assignments-title">Available assignments</h2>
+            <span class="assignment-count">01</span>
+          </div>
+          <div class="assignment-list" data-field="assignments" tabindex="0"></div>
         </section>
       </section>
     </template>
@@ -316,9 +319,11 @@
           </p>
         </details>
         <div class="result-actions">
-          <button type="button" class="primary-button" data-action="hub">
-            Back to assignments →</button
-          ><button type="button" class="text-button" data-action="replay">Replay briefing</button>
+          <button type="button" class="primary-button" data-action="continue" hidden>
+            Continue
+          </button>
+          <button type="button" class="text-button" data-action="hub">Back to assignments</button>
+          <button type="button" class="text-button" data-action="replay">Replay briefing</button>
         </div>
       </section>
     </template>

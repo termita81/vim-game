@@ -205,7 +205,8 @@ kbd {
   #stage {
     padding-block: 16px;
   }
-  #stage[data-screen='mission'] {
+  #stage[data-screen='mission'],
+  #stage[data-screen='hub'] {
     overflow: hidden;
   }
 }

@@ -33,12 +33,19 @@
   color: var(--dim);
 }
 .hub {
+  height: 100%;
   padding: clamp(24px, 4vh, 64px) 0 0;
   max-width: 1400px;
   margin: auto;
   display: grid;
-  grid-template-columns: 1.1fr 1fr;
-  gap: 36px 64px;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 64px;
+}
+.hub-welcome {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding: 0 6px 6px;
 }
 .hub-welcome h1 {
   font-size: clamp(38px, 4.3vw, 72px);
@@ -68,8 +75,28 @@
   font-size: 12px;
 }
 .assignments {
-  align-self: center;
-  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.assignments-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-inline: 6px;
+}
+.assignment-list {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-height: 0;
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+}
+.assignment-list:focus-visible {
+  outline-offset: -2px;
 }
 .section-heading {
   color: var(--dim);
@@ -77,9 +104,6 @@
   margin-bottom: 22px;
 }
 .assignment-count {
-  position: absolute;
-  right: 0;
-  top: -4px;
   color: var(--dim);
   font-size: 12px;
 }
@@ -402,11 +426,6 @@
 .mission-heading .mission-act {
   flex-shrink: 0;
 }
-.assignments {
-  display: grid;
-  gap: 16px;
-  align-self: start;
-}
 .dialogue-panel {
   grid-area: dialogue;
   min-width: 0;
@@ -575,13 +594,14 @@
 }
 .result-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 16px;
   margin-top: 28px;
 }
 @media (max-width: 1279px) {
   .hub {
     gap: 36px;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .mission-card {
     padding: 22px;
@@ -634,14 +654,18 @@
 }
 @media (max-width: 959px) {
   .hub {
-    grid-template-columns: 1fr;
-    padding-top: 24px;
+    gap: 16px;
+    padding-top: 12px;
   }
   .hub-welcome h1 {
-    font-size: 48px;
+    font-size: clamp(30px, 4.5vw, 42px);
   }
   .hub-summary {
-    max-width: 620px;
+    margin-block: 16px;
+  }
+  .hub-handler {
+    margin-top: 16px;
+    padding: 14px;
   }
   .app-header {
     gap: 12px;

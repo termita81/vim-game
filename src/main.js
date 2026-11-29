@@ -299,12 +299,26 @@ function render(state) {
       if (phase === 'playing') editor.focus();
       else missionUI.dialogue.focus();
     }
-  } else if (state.screen === 'result' && screen !== 'result') {
-    cleanupMission();
-    renderResult(stage, state.result, {
-      hub: runner.abort,
-      replay: () => start(state.result.levelId),
-    });
+  } else if (state.screen === 'result') {
+    if (screen !== 'result') {
+      cleanupMission();
+      const { levelId } = state.result;
+      const isTestDrill = levelId.startsWith('dev.');
+      const levelIndex = core.levels.findIndex(
+        (level) => level.id === levelId.replace(/^dev\./, ''),
+      );
+      const nextLevel = levelIndex < 0 ? null : core.levels[levelIndex + 1];
+      const canContinue = nextLevel && (developer || state.save.progress[levelId]?.completed);
+      renderResult(stage, state.result, {
+        continue: canContinue
+          ? () => start(isTestDrill ? `dev.${nextLevel.id}` : nextLevel.id)
+          : null,
+        hub: runner.abort,
+        replay: () => start(levelId),
+      });
+    }
+    for (const button of stage.querySelectorAll('.result-actions button'))
+      button.disabled = state.loading;
   }
   screen = state.screen;
 }

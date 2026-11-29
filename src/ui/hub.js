@@ -58,5 +58,7 @@ export function renderHub(
     ? `Continue ${nextLevel.id} — ${nextLevel.title}`
     : 'All missions completed.';
   if (nextLevel) continueButton.addEventListener('click', () => start(nextLevel.id));
+  const scrollTop = parent.querySelector('[data-field="assignments"]')?.scrollTop ?? 0;
   parent.replaceChildren(hub);
+  assignments.scrollTop = scrollTop;
 }

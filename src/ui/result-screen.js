@@ -19,11 +19,20 @@ export function renderResult(parent, result, actions) {
     : 'Your best scored run contributes to your career rank.';
   section.querySelector('.solution .muted').textContent =
     'Reference uses Vim key notation: <Esc> returns to normal mode; <CR> is Enter.';
+  const continueButton = section.querySelector('[data-action="continue"]');
+  if (actions.continue) {
+    continueButton.hidden = false;
+    continueButton.addEventListener('click', actions.continue);
+  }
   const hub = section.querySelector('[data-action="hub"]');
+  if (!actions.continue) {
+    hub.classList.remove('text-button');
+    hub.classList.add('primary-button');
+  }
   hub.addEventListener('click', actions.hub);
   const replay = section.querySelector('[data-action="replay"]');
   replay.textContent = result.unscored ? 'Replay briefing' : 'Replay mission';
   replay.addEventListener('click', actions.replay);
   parent.replaceChildren(section);
-  hub.focus({ preventScroll: true });
+  (actions.continue ? continueButton : hub).focus({ preventScroll: true });
 }
